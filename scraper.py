@@ -18,7 +18,9 @@ logger = logging.getLogger(__name__)
 COMICS_DIR = Path(os.getenv("COMICS_DIR", "./comics"))
 
 HEADERS_BASE = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
     "Referer": "https://gedecomix.com/"
 }
 
@@ -215,9 +217,10 @@ def fetch_trending_comics(limit: int = 3, posted_history: set = None) -> int:
     url = "https://erovault.xyz"
     logger.info(f"Fetching trending comics list from {url}...")
     try:
-        res = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+        res = requests.get(url, headers=HEADERS_BASE, timeout=15)
+        logger.info(f"Homepage response HTTP {res.status_code}")
         if res.status_code != 200:
-            logger.error(f"Failed to fetch homepage: HTTP {res.status_code}")
+            logger.error(f"Failed to fetch homepage: HTTP {res.status_code} - Body: {res.text[:300]}")
             return 0
     except Exception as e:
         logger.error(f"Error requesting homepage: {e}")

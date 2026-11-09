@@ -98,8 +98,8 @@ async def post_random_comic(context: ContextTypes.DEFAULT_TYPE):
             logger.error(f"Auto-Scraper error: {e}")
 
     if not ready_unposted:
-        logger.warning("No ready unposted comics available to publish.")
-        return
+        logger.error("❌ No ready unposted comics available to publish! (Queue is empty and scraper found 0 new comics).")
+        sys.exit(1)
 
     selected_comic = random.choice(ready_unposted)
     logger.info(f"Preparing to post comic: {selected_comic.name}")
