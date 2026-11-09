@@ -12,7 +12,6 @@ permissions:
 jobs:
   post-comic:
     runs-on: ubuntu-latest
-    environment: .env.
     timeout-minutes: 15
 
     steps:
@@ -38,16 +37,11 @@ jobs:
             printf '%s\n' "$ENV_CONTENT" > .env
             echo "✅ Successfully created .env from secret."
           else
-            echo "::error ::ENV_FILE secret was not found or is empty! Please verify repository or environment secrets."
+            echo "::error ::ENV_FILE repository secret was not found or is empty!"
+            exit 1
           fi
 
       - name: Run Comic Bot (Single Post Mode)
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
-          TELEGRAM_VIP_CHANNEL_ID: ${{ secrets.TELEGRAM_VIP_CHANNEL_ID }}
-          VIP_CHANNEL_LINK: ${{ secrets.VIP_CHANNEL_LINK }}
-          COMICS_DIR: ./comics
         run: |
           python bot.py --once
 

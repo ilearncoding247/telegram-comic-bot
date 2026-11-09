@@ -19,7 +19,7 @@ if sys.platform == "win32":
 
 import scraper
 
-load_dotenv()
+load_dotenv(override=True)
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
