@@ -250,12 +250,12 @@ async def post_random_comic(context: ContextTypes.DEFAULT_TYPE):
 
 def main():
     if not BOT_TOKEN or BOT_TOKEN == "your_bot_token_from_botfather":
-        print("Please set TELEGRAM_BOT_TOKEN in .env file!")
-        return
+        logger.error("❌ ERROR: TELEGRAM_BOT_TOKEN is missing or not set!")
+        sys.exit(1)
 
     if not CHANNEL_ID or CHANNEL_ID == "@your_channel_username":
-        print("Please set TELEGRAM_CHANNEL_ID in .env file!")
-        return
+        logger.error("❌ ERROR: TELEGRAM_CHANNEL_ID is missing or not set!")
+        sys.exit(1)
 
     print("=" * 60)
     print(f"🤖 Starting Telegram Comic Auto-Poster Bot...")

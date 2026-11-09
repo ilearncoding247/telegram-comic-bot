@@ -12,7 +12,7 @@ permissions:
 jobs:
   post-comic:
     runs-on: ubuntu-latest
-    environment: .env
+    environment: .env.
     timeout-minutes: 15
 
     steps:
@@ -36,6 +36,9 @@ jobs:
         run: |
           if [ -n "$ENV_CONTENT" ]; then
             printf '%s\n' "$ENV_CONTENT" > .env
+            echo "✅ Successfully created .env from secret."
+          else
+            echo "::error ::ENV_FILE secret was not found or is empty! Please verify repository or environment secrets."
           fi
 
       - name: Run Comic Bot (Single Post Mode)
