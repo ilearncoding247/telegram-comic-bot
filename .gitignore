@@ -1,0 +1,22 @@
+# Environment Variables (Secrets)
+.env
+*.env
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Comic Downloads & Temp Scratch Files
+comics/*
+!comics/.gitkeep
+temp_ch_*
+
+# System & Editor Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+

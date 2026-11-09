@@ -1,0 +1,57 @@
+name: Scheduled Comic Auto-Poster
+
+on:
+  schedule:
+    # Runs every 6 hours (00:00, 06:00, 12:00, 18:00 UTC)
+    - cron: '0 */6 * * *'
+  workflow_dispatch: # Allows manual trigger from GitHub Actions UI
+
+permissions:
+  contents: write # Needed to commit and push updated posted_comics.json
+
+jobs:
+  post-comic:
+    runs-on: ubuntu-latest
+    environment: .env
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Create .env file from Secret
+        env:
+          ENV_CONTENT: ${{ secrets.ENV_FILE }}
+        run: |
+          if [ -n "$ENV_CONTENT" ]; then
+            printf '%s\n' "$ENV_CONTENT" > .env
+          fi
+
+      - name: Run Comic Bot (Single Post Mode)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+          TELEGRAM_VIP_CHANNEL_ID: ${{ secrets.TELEGRAM_VIP_CHANNEL_ID }}
+          VIP_CHANNEL_LINK: ${{ secrets.VIP_CHANNEL_LINK }}
+          COMICS_DIR: ./comics
+        run: |
+          python bot.py --once
+
+      - name: Commit and push updated posting history
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add posted_comics.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "chore: update posted comics log [skip ci]" && git push)
+
