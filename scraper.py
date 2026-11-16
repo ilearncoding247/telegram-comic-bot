@@ -73,6 +73,13 @@ def images_to_pdf(image_paths: list, output_pdf_path: Path) -> bool:
     except Exception as e:
         logger.error(f"Failed to save PDF {output_pdf_path}: {e}")
         return False
+    finally:
+        for im in valid_images:
+            try:
+                im.close()
+            except Exception:
+                pass
+        valid_images.clear()
 
 def download_single_page(args):
     img_url, img_file = args
@@ -135,6 +142,24 @@ def scrape_full_comic_by_title(comic_title: str) -> bool:
     if not chapters:
         logger.warning(f"No chapters found for {clean_name}")
         return False
+
+    total_images_all = sum(len(ch.get("images", [])) for ch in chapters)
+    logger.info(f"'{clean_name}' has {len(chapters)} chapters and {total_images_all} pages total.")
+
+    # Guard against massive series (20+ chapters / 2000+ pages) that exhaust runner RAM or Telegram limits.
+    # Cap to first 2-3 chapters (max ~180 pages) which is ideal for a Telegram post (Part 1 + VIP parts).
+    if len(chapters) > 3 or total_images_all > 180:
+        logger.warning(f"'{clean_name}' is a large series ({len(chapters)} ch, {total_images_all} p). Capping to first 2-3 chapters.")
+        capped = []
+        p_count = 0
+        for ch in chapters:
+            c_pages = len(ch.get("images", []))
+            if capped and (len(capped) >= 3 or p_count + c_pages > 180):
+                break
+            capped.append(ch)
+            p_count += c_pages
+        chapters = capped
+        logger.info(f"Capped to {len(chapters)} chapters ({p_count} pages) for '{clean_name}'.")
 
     tags = comic_info.get("metadata", {}).get("tags", [])
     tag_str = ", ".join(tags) if isinstance(tags, list) else str(tags)
@@ -250,9 +275,18 @@ def fetch_trending_comics(limit: int = 3, posted_history: set = None) -> int:
         if comic_folder.exists() and list(comic_folder.glob("*.pdf")):
             continue
 
-        success = scrape_full_comic_by_title(title_slug)
-        if success:
-            count += 1
+        try:
+            success = scrape_full_comic_by_title(title_slug)
+            if success:
+                count += 1
+            else:
+                logger.warning(f"Could not complete comic '{clean_name}'. Cleaning up and trying next...")
+                if comic_folder.exists():
+                    shutil.rmtree(comic_folder, ignore_errors=True)
+        except Exception as err:
+            logger.error(f"Error scraping '{clean_name}': {err}")
+            if comic_folder.exists():
+                shutil.rmtree(comic_folder, ignore_errors=True)
 
     return count
 
