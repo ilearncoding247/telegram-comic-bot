@@ -235,6 +235,8 @@ async def post_random_comic(context: ContextTypes.DEFAULT_TYPE):
                             connect_timeout=60
                         )
                     logger.info(f"✅ VVIP Part {idx}/{total_docs} uploaded successfully.")
+                    if idx < total_docs:
+                        await asyncio.sleep(2)
             except Exception as vip_err:
                 logger.error(f"⚠️ Error posting to VVIP Channel: {vip_err}")
 
