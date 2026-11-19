@@ -86,13 +86,19 @@ def download_single_page(args):
     if img_file.exists() and img_file.stat().st_size > 1000:
         return img_file
 
+    from urllib.parse import urlparse
+    domain = urlparse(img_url).netloc
+    req_headers = HEADERS_BASE.copy()
+    if domain:
+        req_headers["Referer"] = f"https://{domain}/"
+
     max_attempts = 3
     for attempt in range(1, max_attempts + 1):
         try:
-            res = requests.get(img_url, headers=HEADERS_BASE, timeout=15)
+            res = requests.get(img_url, headers=req_headers, timeout=15)
             if res.status_code != 200:
                 proxy_url = f"https://pics.filmvault.xyz/proxy?url={quote(img_url)}"
-                res = requests.get(proxy_url, headers=HEADERS_BASE, timeout=20)
+                res = requests.get(proxy_url, headers=req_headers, timeout=20)
 
             if res.status_code == 200 and len(res.content) > 1000:
                 img_file.write_bytes(res.content)
@@ -146,20 +152,26 @@ def scrape_full_comic_by_title(comic_title: str) -> bool:
     total_images_all = sum(len(ch.get("images", [])) for ch in chapters)
     logger.info(f"'{clean_name}' has {len(chapters)} chapters and {total_images_all} pages total.")
 
-    # Guard against massive series (20+ chapters / 2000+ pages) that exhaust runner RAM or Telegram limits.
-    # Cap to first 2-3 chapters (max ~180 pages) which is ideal for a Telegram post (Part 1 + VIP parts).
-    if len(chapters) > 3 or total_images_all > 180:
-        logger.warning(f"'{clean_name}' is a large series ({len(chapters)} ch, {total_images_all} p). Capping to first 2-3 chapters.")
-        capped = []
-        p_count = 0
-        for ch in chapters:
-            c_pages = len(ch.get("images", []))
-            if capped and (len(capped) >= 3 or p_count + c_pages > 180):
-                break
-            capped.append(ch)
-            p_count += c_pages
-        chapters = capped
-        logger.info(f"Capped to {len(chapters)} chapters ({p_count} pages) for '{clean_name}'.")
+    # If comic is an absurdly massive compilation / series (> 250 pages, e.g. 954 pages!), skip it immediately
+    if total_images_all > 250:
+        logger.warning(f"'{clean_name}' has {total_images_all} pages (>250 max limit). Skipping to next comic...")
+        return False
+
+    # Cap to max 3 chapters, and cap any single chapter to max 90 images (Part 1 + Part 2 for Telegram)
+    capped = []
+    p_count = 0
+    for ch in chapters:
+        if len(capped) >= 3 or p_count >= 150:
+            break
+        images = ch.get("images", [])
+        if len(images) > 90:
+            logger.info(f"Chapter {ch.get('chapterNumber')} has {len(images)} pages. Capping chapter to 90 pages.")
+            ch["images"] = images[:90]
+        capped.append(ch)
+        p_count += len(ch["images"])
+
+    chapters = capped
+    logger.info(f"Final plan: {len(chapters)} chapters ({p_count} pages) for '{clean_name}'.")
 
     tags = comic_info.get("metadata", {}).get("tags", [])
     tag_str = ", ".join(tags) if isinstance(tags, list) else str(tags)
@@ -280,13 +292,25 @@ def fetch_trending_comics(limit: int = 3, posted_history: set = None) -> int:
             if success:
                 count += 1
             else:
-                logger.warning(f"Could not complete comic '{clean_name}'. Cleaning up and trying next...")
+                logger.warning(f"Could not complete comic '{clean_name}'. Blacklisting from queue so it never blocks again...")
                 if comic_folder.exists():
                     shutil.rmtree(comic_folder, ignore_errors=True)
+                posted_history.add(folder_name)
+                try:
+                    with open("posted_comics.json", "w", encoding="utf-8") as f:
+                        json.dump(list(posted_history), f, indent=2)
+                except Exception:
+                    pass
         except Exception as err:
-            logger.error(f"Error scraping '{clean_name}': {err}")
+            logger.error(f"Error scraping '{clean_name}': {err}. Blacklisting from queue...")
             if comic_folder.exists():
                 shutil.rmtree(comic_folder, ignore_errors=True)
+            posted_history.add(folder_name)
+            try:
+                with open("posted_comics.json", "w", encoding="utf-8") as f:
+                    json.dump(list(posted_history), f, indent=2)
+            except Exception:
+                pass
 
     return count
 
