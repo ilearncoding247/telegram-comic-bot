@@ -152,26 +152,10 @@ def scrape_full_comic_by_title(comic_title: str) -> bool:
     total_images_all = sum(len(ch.get("images", [])) for ch in chapters)
     logger.info(f"'{clean_name}' has {len(chapters)} chapters and {total_images_all} pages total.")
 
-    # If comic is an absurdly massive compilation / series (> 250 pages, e.g. 954 pages!), skip it immediately
-    if total_images_all > 250:
-        logger.warning(f"'{clean_name}' has {total_images_all} pages (>250 max limit). Skipping to next comic...")
+    # Guard only against extreme anomalies (> 1500 pages) that exceed GitHub's 15-minute workflow timeout
+    if total_images_all > 1500:
+        logger.warning(f"'{clean_name}' has {total_images_all} pages (>1500 limit). Skipping to next comic...")
         return False
-
-    # Cap to max 3 chapters, and cap any single chapter to max 90 images (Part 1 + Part 2 for Telegram)
-    capped = []
-    p_count = 0
-    for ch in chapters:
-        if len(capped) >= 3 or p_count >= 150:
-            break
-        images = ch.get("images", [])
-        if len(images) > 90:
-            logger.info(f"Chapter {ch.get('chapterNumber')} has {len(images)} pages. Capping chapter to 90 pages.")
-            ch["images"] = images[:90]
-        capped.append(ch)
-        p_count += len(ch["images"])
-
-    chapters = capped
-    logger.info(f"Final plan: {len(chapters)} chapters ({p_count} pages) for '{clean_name}'.")
 
     tags = comic_info.get("metadata", {}).get("tags", [])
     tag_str = ", ".join(tags) if isinstance(tags, list) else str(tags)
